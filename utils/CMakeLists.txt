@@ -49,6 +49,113 @@ if (HAVE_CAIRO)
   endif()
   install(TARGETS pdftocairo DESTINATION bin)
   install(FILES pdftocairo.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1)
+    # Minimal PDF -> SVG WebAssembly converter
+  set(pdfToSvgWasm_SOURCES
+    pdfToSvgWasm.cc
+    ${CMAKE_SOURCE_DIR}/poppler/CairoFontEngine.cc
+    ${CMAKE_SOURCE_DIR}/poppler/CairoOutputDev.cc
+    ${CMAKE_SOURCE_DIR}/poppler/CairoRescaleBox.cc
+  )
+
+  add_executable(
+    pdfToSvgWasm
+    ${pdfToSvgWasm_SOURCES}
+  )
+
+  target_link_libraries(
+    pdfToSvgWasm
+    PRIVATE
+    ${CAIRO_LIBRARIES}
+    Freetype::Freetype
+    ${common_libs}
+  )
+
+  target_include_directories(
+    pdfToSvgWasm
+    SYSTEM PRIVATE
+    ${CAIRO_INCLUDE_DIRS}
+  )
+
+  if(LCMS2_FOUND)
+    target_link_libraries(
+      pdfToSvgWasm
+      PRIVATE
+      ${LCMS2_LIBRARIES}
+    )
+
+    target_include_directories(
+      pdfToSvgWasm
+      SYSTEM PRIVATE
+      ${LCMS2_INCLUDE_DIR}
+    )
+  endif()
+
+  if(EMSCRIPTEN)
+    if(NOT DEFINED ENV{WASM_PREFIX})
+      message(
+        FATAL_ERROR
+        "WASM_PREFIX is not defined"
+      )
+    endif()
+
+    set(
+      WASM_DEPENDENCY_PREFIX
+      "$ENV{WASM_PREFIX}"
+    )
+
+    set_target_properties(
+      pdfToSvgWasm
+      PROPERTIES
+      SUFFIX ".js"
+    )
+
+    target_compile_options(
+      pdfToSvgWasm
+      PRIVATE
+      -Oz
+      -flto
+    )
+
+    target_link_libraries(
+      pdfToSvgWasm
+      PRIVATE
+
+      "-Wl,--start-group"
+
+      ${WASM_DEPENDENCY_PREFIX}/lib/libcairo.a
+      ${WASM_DEPENDENCY_PREFIX}/lib/libfreetype.a
+      ${WASM_DEPENDENCY_PREFIX}/lib/libpng16.a
+      ${WASM_DEPENDENCY_PREFIX}/lib/libz.a
+      ${WASM_DEPENDENCY_PREFIX}/lib/libpixman-1.a
+
+      "-Wl,--end-group"
+
+      m
+    )
+
+    target_link_options(
+      pdfToSvgWasm
+      PRIVATE
+
+      -Oz
+      -flto
+
+      "SHELL:-s MODULARIZE=1"
+      "SHELL:-s EXPORT_NAME=PdfToSvgWasm"
+
+      "SHELL:-s ENVIRONMENT=web,worker"
+      "SHELL:-s FILESYSTEM=1"
+      "SHELL:-s NO_EXIT_RUNTIME=1"
+      "SHELL:-s ASSERTIONS=0"
+      "SHELL:-s SINGLE_FILE=1"
+
+      "SHELL:-s ALLOW_MEMORY_GROWTH=0"
+      "SHELL:-s INITIAL_MEMORY=134217728"
+
+      "SHELL:-s EXPORTED_FUNCTIONS=['_convertPdfToSvg']"
+      "SHELL:-s EXPORTED_RUNTIME_METHODS=['FS']"
+    )
+  endif()
 endif ()
 
 # pdfdetach

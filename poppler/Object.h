@@ -149,9 +149,9 @@ public:
 
     explicit Object(long long int64gA) : type { objInt64 }, data { int64gA } { }
 
-    explicit Object(std::unique_ptr<Array> arrayA) : type { objArray }, data { std::shared_ptr<Array>(std::move(arrayA)) } { }
+    explicit Object(std::unique_ptr<Array> arrayA);
 
-    explicit Object(std::unique_ptr<Dict> &&dictA) : type { objDict }, data { std::shared_ptr<Dict>(std::move(dictA)) } { }
+    explicit Object(std::unique_ptr<Dict> &&dictA);
 
     template<typename StreamType>
         requires(std::is_base_of_v<Stream, StreamType>)
@@ -464,5 +464,21 @@ private:
 //------------------------------------------------------------------------
 
 #include "Dict.h"
+
+//------------------------------------------------------------------------
+// Constructors requiring complete Array and Dict types.
+//------------------------------------------------------------------------
+
+inline Object::Object(std::unique_ptr<Array> arrayA)
+    : type { objArray },
+      data { std::shared_ptr<Array>(std::move(arrayA)) }
+{
+}
+
+inline Object::Object(std::unique_ptr<Dict> &&dictA)
+    : type { objDict },
+      data { std::shared_ptr<Dict>(std::move(dictA)) }
+{
+}
 
 #endif
